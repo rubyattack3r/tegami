@@ -942,9 +942,8 @@
     return ["open.downloaded", {name: filename}];
   };
 
-  const decryptBlob = async (file, material) => {
+  const decryptBlob = async (file, material, {header, offset}) => {
     if (!canStream) throw friendly("error.blobNeedsChromium");
-    const {header, offset: start} = await readHeader(file);
     show(openStatus, "open.checking");
     meter(openProgress);
     const content = await unwrap(header, "blob", material);
@@ -952,7 +951,6 @@
     const handle = await showSaveFilePicker({suggestedName: filename});
     let writer = await handle.createWritable();
     try {
-      let offset = start;
       let remaining = header.size;
       let index = 0;
       while (remaining > 0) {
@@ -1034,7 +1032,7 @@
     openButton.disabled = true;
     try {
       const delivery = embeddedPayload ? {blob: false, payload: embeddedPayload, records: envelopeCrypto.pageRecords()} : await readDelivery(file);
-      const [key, values] = delivery.blob ? await decryptBlob(file, material) : await decryptEmbedded(delivery.payload, material, delivery.records);
+      const [key, values] = delivery.blob ? await decryptBlob(file, material, delivery) : await decryptEmbedded(delivery.payload, material, delivery.records);
       show(openStatus, key, "success", values);
       openPassword.value = "";
     } catch (error) {

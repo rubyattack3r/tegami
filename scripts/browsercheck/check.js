@@ -203,7 +203,15 @@
       assert(studio.d.getElementById("open-status").dataset.i18n === "open.olderVersion", studio.d.getElementById("open-status").textContent);
     });
     await test("CLI streaming delivery opens in Studio", async () => {
-      assert(await studio.open(cliBlob) === "success", studio.d.getElementById("open-status").textContent);
+      // The preview and the submit each validate a fresh header.
+      const source = new File([cliBlob], "delivery.tegami");
+      let headerReads = 0;
+      source.slice = (start, end) => {
+        if (start === 12) headerReads++;
+        return cliBlob.slice(start, end);
+      };
+      assert(await studio.open(source) === "success", studio.d.getElementById("open-status").textContent);
+      assert(headerReads === 2, "expected one header read per operation, got " + headerReads);
       const saved = studio.state.saves.at(-1);
       assert(saved.name === "footage.bin" && await isFootage(saved.blob), "stream output mismatch");
     });
