@@ -4,6 +4,9 @@ import "fmt"
 
 // humanSize formats a byte count with binary units, as the pages do.
 func humanSize(size int64) string {
+	if size == 1 {
+		return catalogs["en"]["size.byte"]
+	}
 	if size < 1024 {
 		return fmt.Sprintf("%d bytes", size)
 	}

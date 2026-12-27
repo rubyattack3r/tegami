@@ -221,3 +221,28 @@ func TestDamagedLastChunkLeavesNoOutput(t *testing.T) {
 		t.Fatalf("damaged delivery left temporary output: %v, %v", entries, err)
 	}
 }
+
+func TestFileCommandsWithoutTempDirectory(t *testing.T) {
+	dir := t.TempDir()
+	for _, key := range []string{"TMPDIR", "TEMP", "TMP"} {
+		t.Setenv(key, filepath.Join(dir, "missing"))
+	}
+	input := filepath.Join(dir, "single")
+	delivery := filepath.Join(dir, "delivery.html")
+	if err := os.WriteFile(input, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"pack", "--input", input, "--output", delivery},
+		{"inspect", "--input", delivery},
+		{"open", "--input", delivery, "--output", filepath.Join(dir, "opened")},
+	} {
+		var out bytes.Buffer
+		if err := run(args, strings.NewReader(testPassword), &out, nil); err != nil {
+			t.Fatalf("%s: %v", args[0], err)
+		}
+		if args[0] == "inspect" && !strings.HasSuffix(out.String(), "size      1 byte\n") {
+			t.Fatalf("inspect = %q", out.String())
+		}
+	}
+}

@@ -226,6 +226,8 @@
       const before = studio.state.downloads.length;
       assert(await studio.open(cliHTML, "an incorrect password") === "error", "wrong password accepted");
       assert(studio.state.downloads.length === before, "wrong password published output");
+      const input = studio.d.getElementById("open-password");
+      assert(studio.d.activeElement === input && input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value, "wrong password not selected");
     });
     await test("Malicious HTML remains data", async () => {
       const malicious = '<script>parent.senderCodeRan=true;<\/script><img src="/sender-request" onerror="parent.senderCodeRan=true"><iframe src="/sender-frame"></iframe><body onload="parent.senderCodeRan=true">';
@@ -305,6 +307,27 @@
     await test("ZIP keeps different files with identical names, sizes and timestamps", async () => {
       const saved = await studio.seal(["first", "other"].map((value) => new File([value], "one.txt", {lastModified: 123})));
       await cliCheck("zip", saved.blob);
+    });
+    await test("Copy reports failure and cleans up when both clipboard methods fail", async () => {
+      const {w, d, frame} = await load("/fixtures/tegami.html");
+      Object.defineProperty(w.navigator, "clipboard", {value: undefined});
+      const button = d.getElementById("seal-copy");
+      const icon = () => button.querySelector("use").getAttribute("href");
+      d.getElementById("seal-password").value = password;
+      let alerts = 0;
+      w.alert = () => alerts++;
+      for (const copy of [() => false, () => { throw new Error("denied"); }]) {
+        d.execCommand = copy;
+        button.click();
+        assert(icon() === "#i-copy" && !d.querySelector("textarea"), "false success or leftover password field");
+      }
+      assert(alerts === 2, "missing copy failure message");
+      d.execCommand = () => true;
+      button.click();
+      button.click();
+      assert(icon() === "#i-check", "no copy confirmation");
+      await wait(() => icon() === "#i-copy");
+      frame.remove();
     });
     await test("A pending save locks the selection and keeps the submitted password", async () => {
       const {d, w, file, frame, state} = await load("/fixtures/tegami.html");

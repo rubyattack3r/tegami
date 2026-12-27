@@ -17,8 +17,10 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/rubyattack3r/tegami/internal/envelope"
@@ -44,17 +46,33 @@ func main() {
 		}
 		return
 	}
-	listener, err := net.Listen("tcp", *address)
-	if err != nil {
+	if err := runManual(*address); err != nil {
 		log.Fatal(err)
 	}
-	handler, cleanup, err := setup(make(chan report, 1))
+}
+
+func runManual(address string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	handler, cleanup, err := setup(nil)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer cleanup()
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: handler}
 	fmt.Printf("Open http://%s/ in Chromium. All fixtures use a public test password.\n", listener.Addr())
-	log.Fatal(http.Serve(listener, handler))
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return server.Shutdown(context.Background())
+	}
 }
 
 // runHeadless serves the checks on a free local port, loads them in headless
@@ -197,6 +215,9 @@ func checkResult(directory string, r *http.Request) error {
 			return fmt.Errorf("ZIP has %d entries, want 2", len(archive.File))
 		}
 		for index, entry := range archive.File {
+			if entry.Modified.Format(time.DateTime) != "1980-01-01 00:00:00" {
+				return fmt.Errorf("unexpected ZIP timestamp %v", entry.Modified)
+			}
 			if entry.Name != []string{"one.txt", "one (2).txt"}[index] {
 				return fmt.Errorf("unexpected ZIP name %q", entry.Name)
 			}

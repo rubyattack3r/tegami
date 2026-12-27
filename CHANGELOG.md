@@ -7,6 +7,12 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Studio reports blocked clipboard copies and selects an incorrect
+  password for replacement. ZIP dates stay within 1980–2107 in every time zone.
+- File-only CLI commands work without a system temporary directory. The CLI
+  and HTML page now use “1 byte” for a one-byte file.
+- The formatting check reports formatter failures. Stopping the manual
+  browser checks cleans up their fixtures.
 - The Studio keeps files with matching names, sizes and modification times
   and numbers duplicate names in the ZIP.
 - The Studio locks the file selection and password during encryption. The

@@ -230,7 +230,7 @@ func TestPagesAllowOnlyTheirInlineCode(t *testing.T) {
 }
 
 func TestHumanSize(t *testing.T) {
-	for size, want := range map[int64]string{1: "1 bytes", 1023: "1023 bytes", 1024: "1.0 KiB", 50 << 20: "50.0 MiB", 3 << 30: "3.0 GiB"} {
+	for size, want := range map[int64]string{1: "1 byte", 1023: "1023 bytes", 1024: "1.0 KiB", 50 << 20: "50.0 MiB", 3 << 30: "3.0 GiB"} {
 		if got := humanSize(size); got != want {
 			t.Errorf("humanSize(%d) = %q, want %q", size, got, want)
 		}

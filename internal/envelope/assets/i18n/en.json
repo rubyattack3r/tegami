@@ -11,6 +11,7 @@
   "envelope.size": "Encrypted file, {size}",
   "error.blobNeedsChromium": "Tegami files need Chrome, Edge, or another Chromium browser.",
   "error.changed": "The files changed while they were being read. Try again.",
+  "error.copy": "Could not copy the password. Allow clipboard access and try again.",
   "error.diskFull": "There is not enough disk space to save the file.",
   "error.empty": "This file is empty.",
   "error.encryptFailed": "Could not encrypt the files. Check that they are still readable and try again.",

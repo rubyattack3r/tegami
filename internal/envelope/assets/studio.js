@@ -81,7 +81,10 @@
     return (value ^ 0xffffffff) >>> 0;
   };
   const dosTime = (milliseconds) => {
-    const date = new Date(Math.max(milliseconds || 0, 315532800000));
+    // ZIP stores local calendar dates with a seven-bit year offset from 1980.
+    let date = new Date(milliseconds || 0);
+    if (date.getFullYear() < 1980) date = new Date(1980, 0, 1);
+    if (date.getFullYear() > 2107) date = new Date(2107, 11, 31, 23, 59, 58);
     return {
       time: (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1),
       date: ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(),
@@ -286,26 +289,34 @@
     if (error && error.name === "QuotaExceededError") return ["error.diskFull", "error"];
     return [fallback, "error"];
   };
-  const flash = (button) => {
-    const use = button.querySelector("use");
-    const icon = use.getAttribute("href");
-    use.setAttribute("href", "#i-check");
-    setTimeout(() => use.setAttribute("href", icon), 1500);
-  };
   const copyText = async (value, button) => {
+    const icon = button.querySelector("use");
+    icon.setAttribute("href", "#i-copy");
     try {
       await navigator.clipboard.writeText(value);
     } catch (_) {
       const area = document.createElement("textarea");
       area.value = value;
-      area.setAttribute("readonly", "");
+      area.readOnly = true;
       area.className = "sprite";
       document.body.append(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
+      let copied = false;
+      try {
+        area.select();
+        copied = document.execCommand("copy");
+      } catch (_) {
+        // Some browsers throw instead of returning false when copying is blocked.
+      } finally {
+        area.remove();
+        button.focus();
+      }
+      if (!copied) {
+        alert(t("error.copy"));
+        return;
+      }
     }
-    flash(button);
+    icon.setAttribute("href", "#i-check");
+    setTimeout(() => icon.setAttribute("href", "#i-copy"), 1500);
   };
 
   // Theme: system, light, or dark, cycled by one button and remembered in
@@ -1028,7 +1039,10 @@
       openPassword.value = "";
     } catch (error) {
       show(openStatus, ...explain(error, "open.wrong"));
-      if (error && error.friendly && /password/.test(error.message)) openPassword.select();
+      if (error?.key === "open.wrong") {
+        openPassword.focus();
+        openPassword.select();
+      }
     } finally {
       material.fill(0);
       activeJobs--;

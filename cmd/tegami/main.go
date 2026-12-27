@@ -174,11 +174,11 @@ func pack(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 	defer clear(password)
 
-	workspace, err := os.MkdirTemp("", "tegami-")
+	workspace, cleanup, err := streamWorkspace(*input, *output)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(workspace) }()
+	defer cleanup()
 	inputPath := *input
 	if inputPath == "-" {
 		if inputPath, err = spool(stdin, workspace, *name, envelope.MaximumBlobInputBytes); err != nil {
@@ -239,11 +239,11 @@ func open(args []string, stdin io.Reader, stdout io.Writer) error {
 		return usageError("--json cannot be combined with --output -")
 	}
 
-	workspace, err := os.MkdirTemp("", "tegami-")
+	workspace, cleanup, err := streamWorkspace(*input, *output)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(workspace) }()
+	defer cleanup()
 	delivery, err := readDelivery(*input, workspace, stdin)
 	if err != nil {
 		return err
@@ -307,11 +307,11 @@ func inspect(args []string, stdin io.Reader, stdout io.Writer) error {
 	if *input == "" {
 		return usageError("inspect needs --input")
 	}
-	workspace, err := os.MkdirTemp("", "tegami-")
+	workspace, cleanup, err := streamWorkspace(*input, "")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(workspace) }()
+	defer cleanup()
 	delivery, err := readDelivery(*input, workspace, stdin)
 	if err != nil {
 		return err
@@ -319,8 +319,24 @@ func inspect(args []string, stdin io.Reader, stdout io.Writer) error {
 	if *asJSON {
 		return json.NewEncoder(stdout).Encode(inspectResult{Codename: delivery.Codename, Format: string(delivery.Format), Size: delivery.Size})
 	}
-	_, err = fmt.Fprintf(stdout, "codename  %s\nformat    %s\nsize      %d bytes\n", delivery.Codename, delivery.Format, delivery.Size)
+	unit := "bytes"
+	if delivery.Size == 1 {
+		unit = "byte"
+	}
+	_, err = fmt.Fprintf(stdout, "codename  %s\nformat    %s\nsize      %d %s\n", delivery.Codename, delivery.Format, delivery.Size, unit)
 	return err
+}
+
+// Only pipes need staging outside the output directory.
+func streamWorkspace(input, output string) (string, func(), error) {
+	if input != "-" && output != "-" {
+		return "", func() {}, nil
+	}
+	dir, err := os.MkdirTemp("", "tegami-")
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, func() { _ = os.RemoveAll(dir) }, nil
 }
 
 // readDelivery reads the delivery at input, or from stdin when input is "-".

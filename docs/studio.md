@@ -35,7 +35,8 @@ create it with `tegami studio`.
    or a USB stick.
 7. Share the password another way, for example by phone, and mention the
    codename so the recipient knows which file it opens. **Copy password** on
-   the result card copies it.
+   the result card copies it. A check mark confirms a successful copy.
+   If copying fails, allow clipboard access in your browser and try again.
 
 Anyone with both the file and the password can open it. For a Tegami file,
 the recipient also needs `tegami.html`. Point them to the release page, or
@@ -47,7 +48,8 @@ Select **Encrypt more files** to start again.
 
 1. Open the `.html` file in a browser. It shows the codename, the size, and a
    password field.
-2. Enter the password and select **Decrypt and download**.
+2. Enter the password and select **Decrypt and download**. If the password
+   is wrong, type again to replace the selected text.
 3. The file downloads under its real name. If several files were sent, it is a
    ZIP.
 

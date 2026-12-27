@@ -26,7 +26,8 @@ vulncheck:
 	govulncheck ./...
 
 fmt-check:
-	@test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
+	@files=$$(gofmt -l .) || exit 1; \
+	test -z "$$files" || { printf '%s\n' "$$files"; exit 1; }
 
 # Argon2id for the browser pages: Monocypher compiled to WebAssembly with no C
 # library. The module is committed and embedded; wasm-check confirms it
