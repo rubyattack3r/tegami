@@ -266,17 +266,6 @@ func (u *Unlocked) WriteTo(w io.Writer) (int64, error) {
 		return 0, err
 	}
 	d := u.delivery
-	if d.Format == FormatBlob {
-		return u.writeBlob(content, w)
-	}
-	return u.writePageRecords(content, w)
-}
-
-// writePageRecords decrypts the records of an HTML delivery. Each must follow
-// the previous one directly, with exactly the length its chunk requires, and
-// no further record may follow the last.
-func (u *Unlocked) writePageRecords(content cipher.AEAD, w io.Writer) (int64, error) {
-	d := u.delivery
 	file, err := os.Open(d.path)
 	if err != nil {
 		return 0, fmt.Errorf("open delivery: %w", err)
@@ -286,6 +275,16 @@ func (u *Unlocked) writePageRecords(content cipher.AEAD, w io.Writer) (int64, er
 		return 0, fmt.Errorf("read delivery: %w", err)
 	}
 	reader := bufio.NewReaderSize(file, 1<<20)
+	if d.Format == FormatBlob {
+		return d.writeBlob(reader, content, w)
+	}
+	return d.writePageRecords(reader, content, w)
+}
+
+// writePageRecords decrypts the records of an HTML delivery. Each must follow
+// the previous one directly, with exactly the length its chunk requires, and
+// no further record may follow the last.
+func (d *Delivery) writePageRecords(reader *bufio.Reader, content cipher.AEAD, w io.Writer) (int64, error) {
 	encoded := make([]byte, base64.RawStdEncoding.EncodedLen(nonceBytes+BlobChunkBytes+16))
 	record := make([]byte, nonceBytes+BlobChunkBytes+16)
 	var written int64
@@ -329,17 +328,7 @@ func readExactly(reader io.Reader, want string) bool {
 	return err == nil && string(got) == want
 }
 
-func (u *Unlocked) writeBlob(content cipher.AEAD, w io.Writer) (int64, error) {
-	d := u.delivery
-	file, err := os.Open(d.path)
-	if err != nil {
-		return 0, fmt.Errorf("open delivery: %w", err)
-	}
-	defer func() { _ = file.Close() }()
-	if _, err := file.Seek(d.records, io.SeekStart); err != nil {
-		return 0, fmt.Errorf("read delivery: %w", err)
-	}
-	reader := bufio.NewReaderSize(file, 1<<20)
+func (d *Delivery) writeBlob(reader *bufio.Reader, content cipher.AEAD, w io.Writer) (int64, error) {
 	ciphertext := make([]byte, BlobChunkBytes+16)
 	nonce := make([]byte, nonceBytes)
 	var written int64
