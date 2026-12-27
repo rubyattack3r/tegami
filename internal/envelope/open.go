@@ -249,6 +249,14 @@ func (u *Unlocked) Close() {
 	clear(u.key)
 }
 
+// WriteFile publishes the recovered file only after all records have been checked.
+func (u *Unlocked) WriteFile(path string) error {
+	return writeAtomically(path, func(w io.Writer) error {
+		_, err := u.WriteTo(w)
+		return err
+	})
+}
+
 // WriteTo decrypts the delivery into w. Deliveries with records are decrypted
 // and authenticated record by record, so on error w may hold partial output
 // that must be discarded.

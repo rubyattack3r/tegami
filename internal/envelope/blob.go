@@ -149,7 +149,7 @@ func PackBlob(inputPath, outputPath string, password []byte) (string, error) {
 	if len(header) > maxBlobHeaderBytes {
 		return "", fmt.Errorf("blob header exceeds %d bytes", maxBlobHeaderBytes)
 	}
-	return input.codename, writeAtomically(outputPath, func(w io.Writer) error {
+	return input.codename, writeDelivery(outputPath, func(w io.Writer) error {
 		if _, err := w.Write(blobMagic[:]); err != nil {
 			return fmt.Errorf("write blob magic: %w", err)
 		}

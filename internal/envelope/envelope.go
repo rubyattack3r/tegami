@@ -87,7 +87,7 @@ func PackHTML(inputPath, outputPath string, password []byte) (string, error) {
 	if !ok {
 		return "", errors.New("render output: package element not found")
 	}
-	return input.codename, writeAtomically(outputPath, func(w io.Writer) error {
+	return input.codename, writeDelivery(outputPath, func(w io.Writer) error {
 		if _, err := w.Write(page[:records]); err != nil {
 			return fmt.Errorf("write output: %w", err)
 		}
@@ -181,6 +181,21 @@ func writeOutput(outputPath string, content []byte) error {
 	})
 }
 
+// Buffer the small writes that frame delivery records. Recovered plaintext
+// goes directly to the temporary file so it needs no additional buffer.
+func writeDelivery(path string, write func(io.Writer) error) error {
+	return writeAtomically(path, func(w io.Writer) error {
+		buffered := bufio.NewWriterSize(w, 1<<20)
+		if err := write(buffered); err != nil {
+			return err
+		}
+		if err := buffered.Flush(); err != nil {
+			return fmt.Errorf("write output: %w", err)
+		}
+		return nil
+	})
+}
+
 // writeAtomically writes an output through a private temporary file and
 // renames it into place only once write succeeds.
 func writeAtomically(outputPath string, write func(io.Writer) error) error {
@@ -196,12 +211,8 @@ func writeAtomically(outputPath string, write func(io.Writer) error) error {
 			_ = os.Remove(temporaryPath)
 		}
 	}()
-	buffered := bufio.NewWriterSize(temporary, 1<<20)
-	if err := write(buffered); err != nil {
+	if err := write(temporary); err != nil {
 		return err
-	}
-	if err := buffered.Flush(); err != nil {
-		return fmt.Errorf("write output: %w", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		return fmt.Errorf("sync output: %w", err)

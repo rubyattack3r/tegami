@@ -277,7 +277,7 @@ func open(args []string, stdin io.Reader, stdout io.Writer) error {
 			return fmt.Errorf("%s already exists; use --force to replace it", target)
 		}
 	}
-	if err := writeAtomically(target, unlocked); err != nil {
+	if err := unlocked.WriteFile(target); err != nil {
 		return err
 	}
 	switch {
@@ -397,36 +397,6 @@ func spool(stdin io.Reader, directory, name string, limit int64) (string, error)
 		return "", fmt.Errorf("standard input is larger than %d bytes", limit)
 	}
 	return path, file.Close()
-}
-
-// writeAtomically decrypts into a temporary file beside target and renames it
-// into place, so a failed or damaged delivery never leaves partial output.
-func writeAtomically(target string, unlocked *envelope.Unlocked) error {
-	temporary, err := os.CreateTemp(filepath.Dir(target), ".tegami-*")
-	if err != nil {
-		return fmt.Errorf("create output: %w", err)
-	}
-	complete := false
-	defer func() {
-		_ = temporary.Close()
-		if !complete {
-			_ = os.Remove(temporary.Name())
-		}
-	}()
-	if _, err := unlocked.WriteTo(temporary); err != nil {
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		return fmt.Errorf("sync output: %w", err)
-	}
-	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close output: %w", err)
-	}
-	if err := os.Rename(temporary.Name(), target); err != nil {
-		return fmt.Errorf("publish output: %w", err)
-	}
-	complete = true
-	return nil
 }
 
 func copyFile(w io.Writer, path string) error {
