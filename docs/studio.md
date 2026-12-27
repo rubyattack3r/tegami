@@ -12,7 +12,7 @@ create it with `tegami studio`.
    selected.
 2. Drop files or a folder onto the drop area, or click it to browse. **Add a
    folder** picks a whole folder. Remove a file with its **×** button, or
-   start over with **Clear**.
+   start over with **Clear**. This also discards files still being added.
 
    One file is sent as it is. Several files or a folder are sent as one ZIP,
    named `files.zip` or after the folder. Each selection is included, even if
@@ -48,8 +48,9 @@ Select **Encrypt more files** to start again.
 
 1. Open the `.html` file in a browser. It shows the codename, the size, and a
    password field.
-2. Enter the password and select **Decrypt and download**. If the password
-   is wrong, type again to replace the selected text.
+2. Enter the password and select **Decrypt and download**. The password
+   field is read-only while the file opens. If the password is wrong, type
+   again to replace the selected text.
 3. The file downloads under its real name. If several files were sent, it is a
    ZIP.
 

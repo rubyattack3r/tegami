@@ -71,7 +71,13 @@ func runManual(address string) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		return server.Shutdown(context.Background())
+		deadline, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		err := server.Shutdown(deadline)
+		if errors.Is(err, context.DeadlineExceeded) {
+			return server.Close()
+		}
+		return err
 	}
 }
 

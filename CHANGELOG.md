@@ -7,6 +7,8 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Clear** discards pending drops. Studio and delivery pages keep the
+  password field read-only while opening a file.
 - The Studio reports blocked clipboard copies and selects an incorrect
   password for replacement. ZIP dates stay within 1980–2107 in every time zone.
 - File-only CLI commands work without a system temporary directory. The CLI

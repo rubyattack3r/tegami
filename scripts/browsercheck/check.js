@@ -68,13 +68,16 @@
       d.getElementById(id).dispatchEvent(new w.Event("change", {bubbles: true}));
       await new Promise((resolve) => setTimeout(resolve, 30));
     };
-    const open = async (source, value = password) => {
-      d.getElementById("tab-open").click();
-      await file("open-file", [source]);
+    const submitOpen = async (value) => {
       d.getElementById("open-password").value = value;
       d.getElementById("open").requestSubmit();
       await wait(() => !d.getElementById("open-button").disabled && !!d.getElementById("open-status").dataset.state);
       return d.getElementById("open-status").dataset.state;
+    };
+    const open = async (source, value = password) => {
+      d.getElementById("tab-open").click();
+      await file("open-file", [source]);
+      return submitOpen(value);
     };
     const seal = async (files, format = "html") => {
       d.getElementById("tab-send").click();
@@ -87,7 +90,7 @@
       assert(!d.getElementById("seal-result").hidden, d.getElementById("seal-status").textContent);
       return format === "html" ? state.downloads.at(-1) : state.saves.at(-1);
     };
-    return {frame, w, d, state, file, open, seal};
+    return {frame, w, d, state, file, open, submitOpen, seal};
   };
   const fixture = async (path, name) => new File([await (await fetch(path)).arrayBuffer()], name);
   const packageOf = async (blob) => {
@@ -146,7 +149,9 @@
     assert(input.minLength <= password.length, "form blocks a valid 12-byte password");
     input.value = password;
     page.d.getElementById("open-form").requestSubmit();
+    const locked = input.readOnly;
     await wait(() => page.d.getElementById("status").dataset.state);
+    assert(locked && !input.readOnly, "CLI password did not lock and release");
     return page;
   };
   // Opens a Studio-made delivery in a frame and submits the password.
@@ -224,7 +229,16 @@
         if (start === 12) headerReads++;
         return cliBlob.slice(start, end);
       };
-      assert(await studio.open(source) === "success", studio.d.getElementById("open-status").textContent);
+      studio.d.getElementById("tab-open").click();
+      await studio.file("open-file", [source]);
+      await wait(() => studio.d.getElementById("open-file-detail").dataset.i18n === "open.encrypted");
+      assert(headerReads === 1, "preview must read exactly one header");
+      const result = studio.submitOpen(password);
+      const input = studio.d.getElementById("open-password");
+      const picker = studio.d.getElementById("open-file");
+      const locked = input.readOnly && picker.disabled;
+      assert(await result === "success", studio.d.getElementById("open-status").textContent);
+      assert(locked && !input.readOnly && !picker.disabled, "unlock controls did not lock and release");
       assert(headerReads === 2, "expected one header read per operation, got " + headerReads);
       const saved = studio.state.saves.at(-1);
       assert(saved.name === "footage.bin" && await isFootage(saved.blob), "stream output mismatch");
@@ -250,6 +264,17 @@
       assert(studio.state.downloads.length === before, "wrong password published output");
       const input = studio.d.getElementById("open-password");
       assert(studio.d.activeElement === input && input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value, "wrong password not selected");
+    });
+    await test("Short passwords are selected for replacement", async () => {
+      const page = await pageOf(await cliHTML.text());
+      await studio.file("open-file", [cliHTML]);
+      for (const [d, id, form] of [[page.d, "password", "open-form"], [studio.d, "open-password", "open"]]) {
+        const input = d.getElementById(id);
+        input.value = "abc";
+        d.getElementById(form).requestSubmit();
+        assert(d.activeElement === input && input.selectionStart === 0 && input.selectionEnd === 3, "short password not selected");
+      }
+      page.frame.remove();
     });
     await test("Malicious HTML remains data", async () => {
       const malicious = '<script>parent.senderCodeRan=true;<\/script><img src="/sender-request" onerror="parent.senderCodeRan=true"><iframe src="/sender-frame"></iframe><body onload="parent.senderCodeRan=true">';
@@ -330,6 +355,29 @@
       const saved = await studio.seal(["first", "other"].map((value) => new File([value], "one.txt", {lastModified: 123})));
       await cliCheck("zip", saved.blob);
     });
+    await test("Clear discards unfinished drops without blocking the new selection", async () => {
+      const {w, d, file, frame} = await load("/fixtures/tegami.html");
+      const get = (id) => d.getElementById(id);
+      let finish;
+      const entry = {isFile: true, file: (resolve) => { finish = resolve; }};
+      const drop = new w.Event("drop", {bubbles: true, cancelable: true});
+      Object.defineProperty(drop, "dataTransfer", {value: {items: [{kind: "file", webkitGetAsEntry: () => entry}]}});
+      get("seal-drop").dispatchEvent(drop);
+      assert(!get("seal-clear").hidden, "cannot clear the first pending drop");
+      await file("seal-file", [new File(["x"], "original.txt")]);
+      get("seal").requestSubmit();
+      assert(get("seal-status").dataset.i18n === "files.reading", "submitted an incomplete selection");
+      get("seal-clear").click();
+      assert(get("seal-clear").hidden, "selection not cleared");
+      await file("seal-file", [new File(["y"], "new.txt")]);
+      get("seal").requestSubmit();
+      const started = get("seal-button").disabled;
+      finish(new File(["z"], "stale.txt"));
+      await wait(() => !get("seal-button").disabled);
+      assert(started && !get("seal-result").hidden, "cleared drop still blocked submission");
+      assert(get("seal-list").children.length === 1 && get("seal-list").textContent.includes("new.txt"), "cleared file returned");
+      frame.remove();
+    });
     await test("Copy reports failure and cleans up when both clipboard methods fail", async () => {
       const {w, d, frame} = await load("/fixtures/tegami.html");
       Object.defineProperty(w.navigator, "clipboard", {value: undefined});
@@ -400,6 +448,7 @@
     });
     await test("Studio HTML opens on its own with intact CSP and pristine markup", async () => {
       const standalone = await unlockStudioPage(madeHTML.blob);
+      assert(standalone.d.getElementById("open-file").disabled && !standalone.d.getElementById("open-password").readOnly, "embedded input state changed");
       assert(standalone.d.body.dataset.mode === "envelope" && standalone.d.querySelector('input[name="format"][value="html"]').checked, "sender selection leaked into delivery");
       assert(standalone.d.getElementById("open-status").dataset.state === "success", standalone.d.getElementById("open-status").textContent);
       assert(await standalone.state.downloads.at(-1).blob.text() === message && standalone.state.violations.length === 0, "standalone output or CSP mismatch");

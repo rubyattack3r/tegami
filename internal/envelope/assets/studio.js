@@ -404,6 +404,7 @@
   const openStatus = $("open-status");
   const openProgress = $("open-progress");
   let embeddedPayload = null;
+  const pendingDrops = new Set();
   let sealItems = [];
   let sealSource = null;
 
@@ -423,6 +424,9 @@
     return "";
   };
   const itemSize = (item) => item.kind === "folder" ? item.entries.reduce((total, entry) => total + entry.file.size, 0) : item.file.size;
+  const updateClear = () => {
+    $("seal-clear").hidden = !sealItems.length && !pendingDrops.size;
+  };
   const renderSeal = () => {
     const list = $("seal-list");
     list.replaceChildren();
@@ -445,7 +449,7 @@
     });
     const empty = sealItems.length === 0;
     list.hidden = empty;
-    $("seal-clear").hidden = empty;
+    updateClear();
     const zone = $("seal-drop");
     if (empty) delete zone.dataset.compact;
     else zone.dataset.compact = "";
@@ -504,20 +508,24 @@
   sealFolder.addEventListener("change", () => addItems(pickedItems(sealFolder)));
   $("seal-folder-button").addEventListener("click", () => sealFolder.click());
   $("seal-clear").addEventListener("click", () => {
+    pendingDrops.clear();
     sealItems = [];
     updateSeal();
   });
-  let pendingDrops = 0;
   $("seal-drop").addEventListener("drop", async (event) => {
     event.preventDefault();
     if (sealButton.disabled) return;
-    pendingDrops++;
+    const drop = droppedItems(event.dataTransfer);
+    pendingDrops.add(drop);
+    updateClear();
     try {
-      addItems(await droppedItems(event.dataTransfer));
+      const items = await drop;
+      if (pendingDrops.has(drop)) addItems(items);
     } catch (_) {
-      show(sealStatus, "error.unreadable", "error");
+      if (pendingDrops.has(drop)) show(sealStatus, "error.unreadable", "error");
     } finally {
-      pendingDrops--;
+      pendingDrops.delete(drop);
+      updateClear();
     }
   });
   sealForm.addEventListener("change", (event) => {
@@ -697,7 +705,7 @@
   sealForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (sealButton.disabled) return;
-    if (pendingDrops) {
+    if (pendingDrops.size) {
       show(sealStatus, "files.reading", "");
       return;
     }
@@ -942,6 +950,7 @@
 
   openForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (openButton.disabled) return;
     show(openStatus, "");
     const file = openFile.files[0];
     if (!embeddedPayload && !file) {
@@ -954,10 +963,13 @@
     } catch (error) {
       show(openStatus, "open.passwordShort", "error");
       openPassword.focus();
+      openPassword.select();
       return;
     }
     activeJobs++;
     openButton.disabled = true;
+    openPassword.readOnly = true;
+    openFile.disabled = true;
     try {
       const delivery = embeddedPayload ? {blob: false, payload: embeddedPayload, records: envelopeCrypto.pageRecords()} : await readDelivery(file);
       const [key, values] = delivery.blob ? await decryptBlob(file, material, delivery) : await decryptEmbedded(delivery.payload, material, delivery.records);
@@ -972,6 +984,8 @@
     } finally {
       material.fill(0);
       activeJobs--;
+      openFile.disabled = packageText !== packagePlaceholder;
+      openPassword.readOnly = false;
       openButton.disabled = false;
       meter(openProgress, null);
     }

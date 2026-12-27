@@ -34,13 +34,17 @@
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (button.disabled) return;
     show("");
     const passwordBytes = encoded(password.value);
     if (passwordBytes.length < 12 || passwordBytes.length > 4096 || /[\r\n\0]/.test(password.value)) {
       show("open.passwordShort", null, "error");
+      password.focus();
+      password.select();
       return;
     }
     button.disabled = true;
+    password.readOnly = true;
     buttonLabel.textContent = t("open.decrypting");
     try {
       const contentKey = await envelopeCrypto.unwrap(packageData, "html", passwordBytes);
@@ -55,6 +59,7 @@
       password.select();
     } finally {
       passwordBytes.fill(0);
+      password.readOnly = false;
       button.disabled = false;
       buttonLabel.textContent = t("open.buttonDownload");
     }
