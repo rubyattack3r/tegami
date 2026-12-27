@@ -32,7 +32,7 @@ func studioPage() string {
 			codenamesMarker, `<script id="tegami-codenames" type="application/json">`+asset("codenames.json")+`</script>`,
 			i18nMarker, i18nElement(),
 		).Replace(asset("studio.html")),
-		cryptoScript+asset("menu.js")+asset("studio.js"),
+		sharedScript+asset("studio.js"),
 		asset("base.css")+asset("studio.css"),
 	)
 }
@@ -41,12 +41,14 @@ func studioPage() string {
 // reads as data to name the deliveries it creates.
 const codenamesMarker = `<script id="tegami-codenames" type="application/json">__TEGAMI_CODENAMES__</script>`
 
+var sharedScript = cryptoScript + asset("menu.js") + asset("ui.js")
+
 // The CLI's delivery page deliberately does not name Tegami; see AGENTS.md.
 var (
 	pageTemplate = template.Must(template.New("page").Parse(asset("page.html")))
-	pageScript   = cryptoScript + asset("menu.js") + asset("page.js")
+	pageScript   = sharedScript + asset("page.js")
 	pageStyle    = asset("base.css") + asset("page.css")
-	pageCatalog  = i18nElement(usedKeys(asset("page.html"), asset("page.js"))...)
+	pageCatalog  = i18nElement(usedKeys(asset("page.html"), pageScript)...)
 )
 
 // cryptoScript is the shared crypto code with the SHA-256 of argon2.wasm filled

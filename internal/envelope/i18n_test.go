@@ -33,7 +33,7 @@ func TestCatalogsMatch(t *testing.T) {
 }
 
 func TestPagesUseKnownKeys(t *testing.T) {
-	for _, name := range []string{"studio.html", "page.html", "studio.js", "page.js"} {
+	for _, name := range []string{"studio.html", "page.html", "studio.js", "page.js", "ui.js", "menu.js"} {
 		for _, key := range usedKeys(asset(name)) {
 			if _, ok := catalogs["en"][key]; !ok {
 				t.Errorf("%s uses unknown key %q", name, key)

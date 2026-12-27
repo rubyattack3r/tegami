@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  const {t, fill, formatSize, download} = pageUI;
   const text = new TextEncoder();
   const chunkBytes = 4194304;
   const maxHeaderBytes = 65536;
@@ -47,17 +48,6 @@
   const number = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
   const same = (left, right) => left.length === right.length && left.every((value, index) => value === right[index]);
   const escapeHTML = (value) => value.replace(/[&<>"']/g, (character) => "&#" + character.charCodeAt(0) + ";");
-  const formatSize = (size) => {
-    if (size < 1024) return size === 1 ? t("size.byte") : t("size.bytes", {n: size});
-    const units = ["KiB", "MiB", "GiB"];
-    let value = size / 1024;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
-      unit++;
-    }
-    return value.toFixed(1) + " " + units[unit];
-  };
   const friendly = (key, values) => Object.assign(new Error(key), {friendly: true, key, values});
 
   // Sources are what gets encrypted: one file as is, or several files packed
@@ -255,17 +245,6 @@
     if (bytes.length !== length) throw friendly("open.incomplete");
     return bytes;
   };
-  const download = (content, name, type) => {
-    const url = URL.createObjectURL(new Blob([content], {type}));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   // Page state helpers.
   const show = (output, key, state, values) => {
     if (key) label(output, key, values);
@@ -352,32 +331,6 @@
     }
   });
 
-  // Language: the reader's choice if they made one here, otherwise their
-  // browser's. Text is looked up by key in the embedded catalogs; label()
-  // remembers each element's key so switching language re-renders it.
-  const catalogs = JSON.parse($("tegami-i18n").textContent);
-  const storedLanguage = () => {
-    try {
-      return localStorage.getItem("tegami-language");
-    } catch (_) {
-      return null;
-    }
-  };
-  const browserLanguage = () => (navigator.languages || [navigator.language]).some((tag) => /^ja\b/i.test(tag || "")) ? "ja" : "en";
-  let language = catalogs[storedLanguage()] ? storedLanguage() : browserLanguage();
-  const template = (key) => (catalogs[language] || {})[key] || catalogs.en[key] || key;
-  const t = (key, values) => template(key).replace(/\{(\w+)\}/g, (match, name) => (values && name in values ? String(values[name]) : match));
-  // Fills element with a sentence whose values are wrapped in tag elements.
-  const fill = (element, key, values, tag, className) => {
-    element.replaceChildren(...template(key).split(/(\{\w+\})/).filter(Boolean).map((part) => {
-      const name = /^\{(\w+)\}$/.exec(part);
-      if (!name) return document.createTextNode(part);
-      const value = document.createElement(tag);
-      if (className) value.className = className;
-      value.textContent = values[name[1]];
-      return value;
-    }));
-  };
   const label = (element, key, values) => {
     element.dataset.i18n = key;
     if (values) element.dataset.i18nValues = JSON.stringify(values);
@@ -389,32 +342,7 @@
     delete element.dataset.i18nValues;
     element.textContent = value;
   };
-  const translators = [];
-  translators.push(() => labelTheme());
-  const applyLanguage = (choice) => {
-    language = choice;
-    document.documentElement.lang = choice;
-    for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n, element.dataset.i18nValues ? JSON.parse(element.dataset.i18nValues) : null);
-    for (const [attribute, name] of [["aria-label", "i18nAria"], ["title", "i18nTitle"], ["placeholder", "i18nPlaceholder"]]) {
-      for (const element of document.querySelectorAll("[data-i18n-" + attribute.replace("aria-label", "aria") + "]")) element.setAttribute(attribute, t(element.dataset[name]));
-    }
-    for (const button of document.querySelectorAll("[data-language-choice]")) button.setAttribute("aria-checked", String(button.dataset.languageChoice === choice));
-    languageMenus.label();
-    for (const translate of translators) translate();
-  };
-  for (const button of document.querySelectorAll("[data-language-choice]")) {
-    button.addEventListener("click", () => {
-      applyLanguage(button.dataset.languageChoice);
-      try {
-        localStorage.setItem("tegami-language", button.dataset.languageChoice);
-      } catch (_) {
-        // Storage can be unavailable for local files; the choice lasts for this visit.
-      }
-    });
-  }
-
-  languageMenus.setup();
-
+  const translators = [labelTheme];
   for (const button of document.querySelectorAll(".reveal")) {
     const input = $(button.dataset.target);
     button.addEventListener("click", () => {
@@ -1050,5 +978,5 @@
   });
 
   // Translate last, once every element and translator exists.
-  applyLanguage(language);
+  pageUI.setup(...translators);
 })();

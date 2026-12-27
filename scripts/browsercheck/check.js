@@ -157,6 +157,20 @@
     await wait(() => page.d.getElementById("open-status").dataset.state);
     return page;
   };
+  const checkDeliveryLanguages = (d, menu, size, status) => {
+    const original = d.documentElement.lang;
+    const choose = (lang) => d.querySelector("#" + menu + ' [data-language-choice="' + lang + '"]').click();
+    try {
+      for (const [lang, unit] of [["ja", "バイト"], ["en", "bytes"]]) {
+        choose(lang);
+        assert(d.documentElement.lang === lang, "language did not change");
+        assert(d.querySelector("#" + size + " .mono").textContent === message.length + " " + unit, "size not translated");
+        assert(d.getElementById(status).textContent.includes("報告書.txt"), "translated status lost the filename");
+      }
+    } finally {
+      choose(original);
+    }
+  };
   const isFootage = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return bytes.length === 4194311 && bytes.every((b) => b === 42);
@@ -389,6 +403,7 @@
       assert(standalone.d.body.dataset.mode === "envelope" && standalone.d.querySelector('input[name="format"][value="html"]').checked, "sender selection leaked into delivery");
       assert(standalone.d.getElementById("open-status").dataset.state === "success", standalone.d.getElementById("open-status").textContent);
       assert(await standalone.state.downloads.at(-1).blob.text() === message && standalone.state.violations.length === 0, "standalone output or CSP mismatch");
+      checkDeliveryLanguages(standalone.d, "envelope-language-menu", "envelope-size", "open-status");
       standalone.frame.remove();
     });
     await test("Studio HTML with two records opens on its own", async () => {
@@ -405,6 +420,7 @@
     await test("CLI HTML opens on its own with intact CSP", async () => {
       cli = await unlockPage(await cliHTML.text());
       assert(cli.d.getElementById("status").dataset.state === "success", cli.d.getElementById("status").textContent);
+      checkDeliveryLanguages(cli.d, "language-menu", "file-size", "status");
       assert(await cli.state.downloads.at(-1).blob.text() === message && cli.state.violations.length === 0, "CLI page output or CSP mismatch");
     });
     await test("CLI HTML with two records opens on its own", async () => {

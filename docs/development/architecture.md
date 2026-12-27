@@ -50,9 +50,11 @@ Each page is an HTML asset with markers for its CSP, its one inline style, and
 its one executable inline script. `assemblePage` inserts them and allows them
 by SHA-256 hash, after any template rendering, so every build of
 `tegami.html` is byte-identical and can be verified by rebuilding it.
-The shared `crypto.js` is prepended to each page's script. The Argon2id WASM
-module is embedded as Base64 data, instantiated locally, and permitted by
-`wasm-unsafe-eval`; JavaScript string evaluation remains blocked.
+The shared `crypto.js`, `menu.js` and `ui.js` precede each page's own script.
+The pages share language selection, translations, size formatting and downloads.
+The pages embed the Argon2id WASM module as Base64 data and instantiate it
+locally. The CSP allows WASM compilation with `wasm-unsafe-eval` and blocks
+JavaScript string evaluation.
 
 - **The Studio** (`studio.html`, `studio.js`) creates and opens deliveries.
   An HTML delivery it creates is a copy of its own markup, captured before the
