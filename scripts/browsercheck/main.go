@@ -7,7 +7,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -25,7 +24,7 @@ import (
 	"github.com/rubyattack3r/tegami/internal/envelope"
 )
 
-const password = "correct horse battery staple\n"
+const password = "日本語文\n"
 const message = "Browser and CLI round trip.\n"
 
 // report is what the check page posts to /done when every check has run.
@@ -145,14 +144,10 @@ func fixtures(directory string, done chan<- report) (http.Handler, error) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/fixtures/", http.StripPrefix("/fixtures/", http.FileServer(http.Dir(directory))))
-	mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir("internal/envelope/assets"))))
 	mux.HandleFunc("POST /result/{kind}", func(w http.ResponseWriter, r *http.Request) {
 		if err := checkResult(directory, r); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
 	mux.HandleFunc("POST /done", func(w http.ResponseWriter, r *http.Request) {
 		var result report
@@ -202,7 +197,7 @@ func checkResult(directory string, r *http.Request) error {
 			return fmt.Errorf("ZIP has %d entries, want 2", len(archive.File))
 		}
 		for index, entry := range archive.File {
-			if entry.Name != []string{"one.txt", "two.txt"}[index] {
+			if entry.Name != []string{"one.txt", "one (2).txt"}[index] {
 				return fmt.Errorf("unexpected ZIP name %q", entry.Name)
 			}
 			reader, err := entry.Open()
@@ -211,7 +206,7 @@ func checkResult(directory string, r *http.Request) error {
 			}
 			content, err := io.ReadAll(reader)
 			_ = reader.Close()
-			if err != nil || string(content) != message {
+			if err != nil || string(content) != []string{"first", "other"}[index] {
 				return fmt.Errorf("ZIP content mismatch: %v", err)
 			}
 		}
@@ -220,7 +215,7 @@ func checkResult(directory string, r *http.Request) error {
 		if kind == "blob" || kind == "large-html" {
 			want = bytes.Repeat([]byte{42}, envelope.BlobChunkBytes+7)
 		}
-		if sha256.Sum256(output.Bytes()) != sha256.Sum256(want) {
+		if !bytes.Equal(output.Bytes(), want) {
 			return fmt.Errorf("plaintext mismatch")
 		}
 	}

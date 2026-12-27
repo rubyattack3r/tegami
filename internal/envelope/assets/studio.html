@@ -49,14 +49,14 @@
 <div class="block" role="radiogroup" aria-labelledby="format-title">
 <h2 class="label" id="format-title" data-i18n="format.title">Format</h2>
 <div class="options">
-<label class="option"><input type="radio" name="format" value="html" checked><span class="option-icon"><svg class="icon"><use href="#i-html"/></svg></span><span class="option-text"><strong data-i18n="format.html">HTML file</strong><span data-i18n="format.htmlDetail">Opens in any browser. Up to 50 MiB.</span></span></label>
+<label class="option"><input type="radio" name="format" value="html" checked><span class="option-icon"><svg class="icon"><use href="#i-html"/></svg></span><span class="option-text"><strong data-i18n="format.html">HTML file</strong><span data-i18n="format.htmlDetail">Opens in any browser. Up to 500 MiB.</span></span></label>
 <label class="option"><input type="radio" name="format" value="blob" id="format-blob"><span class="option-icon"><svg class="icon"><use href="#i-package"/></svg></span><span class="option-text"><strong data-i18n="format.blob">Tegami file</strong><span id="blob-detail" data-i18n="format.blobDetail">Up to 3 GiB. Opened with this page in Chrome or Edge.</span></span></label>
 </div>
 </div>
 
 <div class="block field">
 <div class="field-head"><label class="label" for="seal-password" data-i18n="password.label">Password</label><button class="button ghost small" id="seal-generate" type="button"><svg class="icon-sm"><use href="#i-generate"/></svg><span data-i18n="password.generate">Generate</span></button></div>
-<span class="input"><input id="seal-password" type="password" autocomplete="new-password" maxlength="4096" placeholder="At least 12 characters" data-i18n-placeholder="password.placeholder" aria-describedby="seal-strength-label"><button class="icon-button reveal" type="button" data-target="seal-password" aria-pressed="false" aria-label="Show password"><svg class="icon-sm"><use href="#i-view"/></svg></button><button class="icon-button" id="seal-copy" type="button" aria-label="Copy password" title="Copy password" data-i18n-aria="password.copy" data-i18n-title="password.copy"><svg class="icon-sm"><use href="#i-copy"/></svg></button></span>
+<span class="input"><input id="seal-password" type="password" autocomplete="new-password" maxlength="4096" placeholder="12 to 4096 bytes" data-i18n-placeholder="password.placeholder" aria-describedby="seal-strength-label"><button class="icon-button reveal" type="button" data-target="seal-password" aria-pressed="false" aria-label="Show password"><svg class="icon-sm"><use href="#i-view"/></svg></button><button class="icon-button" id="seal-copy" type="button" aria-label="Copy password" title="Copy password" data-i18n-aria="password.copy" data-i18n-title="password.copy"><svg class="icon-sm"><use href="#i-copy"/></svg></button></span>
 <div class="strength" id="seal-strength" data-level="0"><span></span><span></span><span></span><span></span><small id="seal-strength-label" data-i18n="strength.empty">Use Generate, or type a few random words.</small></div>
 </div>
 

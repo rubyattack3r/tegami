@@ -108,19 +108,8 @@ func TestNamePadding(t *testing.T) {
 // and readers must refuse unlock parameters other than the fixed ones.
 func TestCommitmentAndParametersAreChecked(t *testing.T) {
 	directory := t.TempDir()
-	inputPath := filepath.Join(directory, "report.txt")
-	if err := os.WriteFile(inputPath, []byte("report\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	password := []byte("correct horse battery staple")
-	path := filepath.Join(directory, "delivery.html")
-	if _, err := PackHTML(inputPath, path, password); err != nil {
-		t.Fatal(err)
-	}
-	page, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := packedPage(t, []byte("report\n"))
 	data := headerFromPage(t, page)
 	rewrite := func(name, from, to string) string {
 		target := filepath.Join(directory, name)
@@ -155,7 +144,7 @@ func TestCommitmentAndParametersAreChecked(t *testing.T) {
 func TestPagesPinTheArgon2Module(t *testing.T) {
 	sum := sha256.Sum256([]byte(asset("argon2.wasm")))
 	page := packedPage(t, []byte("report"))
-	for name, content := range map[string]string{"studio": studioPage, "delivery": string(page)} {
+	for name, content := range map[string]string{"studio": studioPage(), "delivery": string(page)} {
 		if !strings.Contains(content, `wasmSHA256 = "`+hex.EncodeToString(sum[:])+`"`) || strings.Contains(content, "__TEGAMI_ARGON2_SHA256__") {
 			t.Errorf("%s page does not pin argon2.wasm", name)
 		}

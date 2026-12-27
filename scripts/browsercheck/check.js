@@ -5,7 +5,8 @@
   "use strict";
   const results = document.getElementById("results");
   const lines = [];
-  const password = "correct horse battery staple";
+  // Four UTF-16 units but exactly 12 UTF-8 bytes, the minimum in both clients.
+  const password = "日本語文";
   const message = "Browser and CLI round trip.\n";
   const text = new TextEncoder();
   const assert = (condition, reason) => { if (!condition) throw new Error(reason); };
@@ -138,9 +139,12 @@
     return page;
   };
   // Opens a CLI delivery page in a frame and submits the password.
-  const unlockPage = async (html, value = password) => {
+  const unlockPage = async (html) => {
     const page = await pageOf(html);
-    page.d.getElementById("password").value = value;
+    const input = page.d.getElementById("password");
+    // Scripted input can skip native minlength validation. Check the constraint itself.
+    assert(input.minLength <= password.length, "form blocks a valid 12-byte password");
+    input.value = password;
     page.d.getElementById("open-form").requestSubmit();
     await wait(() => page.d.getElementById("status").dataset.state);
     return page;
@@ -196,7 +200,7 @@
       const header = await packageOf(cliHTML);
       const old = {schema: header.schema, id: header.id, size: header.size, commit: header.commit, name: header.name, payload: header.name, unlocks: [header.unlock]};
       assert(await studio.open(packageFile(old)) === "error", "0.1.0 HTML accepted");
-      assert(studio.d.getElementById("open-status").textContent.includes("older version"), studio.d.getElementById("open-status").textContent);
+      assert(studio.d.getElementById("open-status").dataset.i18n === "open.olderVersion", studio.d.getElementById("open-status").textContent);
     });
     await test("CLI streaming delivery opens in Studio", async () => {
       assert(await studio.open(cliBlob) === "success", studio.d.getElementById("open-status").textContent);
@@ -269,11 +273,25 @@
       assert(studio.state.downloads.length === before, "commitment mismatch published output");
     });
     await test("Studio HTML opens through CLI", async () => {
-      madeHTML = await studio.seal([new File([message], "報告書.txt")]);
+      const selectTheme = (theme) => {
+        const root = studio.d.documentElement;
+        for (let i = 0; i < 3 && root.dataset.theme !== theme; i++) studio.d.getElementById("theme-toggle").click();
+        assert(root.dataset.theme === theme, "theme switch failed");
+      };
+      const original = studio.d.documentElement.dataset.theme;
+      try {
+        selectTheme("light");
+        selectTheme("dark");
+        madeHTML = await studio.seal([new File([message], "報告書.txt")]);
+      } finally {
+        selectTheme(original);
+      }
       const data = await packageOf(madeHTML.blob);
       assert(data.schema === "tegami/v1" && data.chunk_size === 4194304 && atob(data.name.ciphertext).length === 196 && atob(data.commit).length === 32, "new format metadata");
       await cliCheck("html", madeHTML.blob);
       window.studioHTML = await madeHTML.blob.text();
+      assert(!/<html\b[^>]*data-theme=/.test(window.studioHTML), "sender theme leaked");
+      assert(!window.studioHTML.includes("報告書.txt"), "sender selection leaked");
     });
     await test("Studio HTML with two records opens through CLI", async () => {
       madeLarge = await studio.seal([new File([new Uint8Array(4194311).fill(42)], "footage.bin")]);
@@ -284,9 +302,47 @@
       const saved = await studio.seal([new File([new Uint8Array(4194311).fill(42)], "footage.bin")], "blob");
       await cliCheck("blob", saved.blob);
     });
-    await test("Studio ZIP packing opens through CLI", async () => {
-      const saved = await studio.seal([new File([message], "one.txt"), new File([message], "two.txt")]);
+    await test("ZIP keeps different files with identical names, sizes and timestamps", async () => {
+      const saved = await studio.seal(["first", "other"].map((value) => new File([value], "one.txt", {lastModified: 123})));
       await cliCheck("zip", saved.blob);
+    });
+    await test("A pending save locks the selection and keeps the submitted password", async () => {
+      const {d, w, file, frame, state} = await load("/fixtures/tegami.html");
+      const get = (id) => d.getElementById(id);
+      const pick = w.showSaveFilePicker;
+      let resume, copied;
+      w.showSaveFilePicker = (options) => new Promise((resolve) => { resume = () => resolve(pick(options)); });
+      Object.defineProperty(w.navigator, "clipboard", {value: {writeText: async (value) => { copied = value; }}});
+      await file("seal-file", [new File([new Uint8Array(4194311).fill(42)], "footage.bin")]);
+      get("format-blob").checked = true;
+      get("seal-password").value = password;
+      get("seal").requestSubmit();
+      await wait(() => resume);
+      assert(["seal-clear", "seal-file", "seal-password", "seal-generate", "format-blob"].every((id) => get(id).disabled), "editable while saving");
+      get("seal-clear").click();
+      get("seal-password").value = "edited during save";
+      resume();
+      await wait(() => !get("seal-button").disabled);
+      assert(!get("seal-result").hidden && !get("seal-password").disabled, "save did not finish");
+      get("seal-result-copy").click();
+      assert(copied === password, "copied a different password");
+      assert(get("seal-result-file").textContent.includes("4.0 MiB"), "wrong result size");
+      await cliCheck("blob", state.saves.at(-1).blob);
+      frame.remove();
+    });
+    await test("Cancelling the save picker leaves the selection editable", async () => {
+      const {d, w, file, frame, state} = await load("/fixtures/tegami.html");
+      const get = (id) => d.getElementById(id);
+      w.showSaveFilePicker = async () => { throw new DOMException("Cancelled", "AbortError"); };
+      await file("seal-file", [new File([message], "report.txt")]);
+      get("format-blob").checked = true;
+      get("seal").requestSubmit();
+      await wait(() => !get("seal-button").disabled);
+      assert(get("seal-status").dataset.i18n === "cancelled" && state.saves.length === 0, "cancelled save reported as success");
+      assert(!get("seal-password").disabled && get("seal-password").value && get("seal-list").children.length === 1, "selection lost");
+      get("seal-clear").click();
+      assert(!get("seal-list").children.length, "cannot edit after cancellation");
+      frame.remove();
     });
     await test("Filename length is hidden at both boundaries", async () => {
       for (const name of ["a", "文".repeat(60)]) {

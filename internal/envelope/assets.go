@@ -24,16 +24,18 @@ func asset(name string) string {
 	return string(content)
 }
 
-// studioPage is the complete Studio. It is identical on every build, so a
+// studioPage assembles the complete Studio. It is identical on every build, so a
 // published tegami.html can be checked by rebuilding it.
-var studioPage = assemblePage(
-	strings.NewReplacer(
-		codenamesMarker, `<script id="tegami-codenames" type="application/json">`+asset("codenames.json")+`</script>`,
-		i18nMarker, i18nElement(),
-	).Replace(asset("studio.html")),
-	cryptoScript+asset("menu.js")+asset("studio.js"),
-	asset("base.css")+asset("studio.css"),
-)
+func studioPage() string {
+	return assemblePage(
+		strings.NewReplacer(
+			codenamesMarker, `<script id="tegami-codenames" type="application/json">`+asset("codenames.json")+`</script>`,
+			i18nMarker, i18nElement(),
+		).Replace(asset("studio.html")),
+		cryptoScript+asset("menu.js")+asset("studio.js"),
+		asset("base.css")+asset("studio.css"),
+	)
+}
 
 // codenamesMarker is replaced with the codename wordlist, which the Studio
 // reads as data to name the deliveries it creates.
@@ -44,8 +46,7 @@ var (
 	pageTemplate = template.Must(template.New("page").Parse(asset("page.html")))
 	pageScript   = cryptoScript + asset("menu.js") + asset("page.js")
 	pageStyle    = asset("base.css") + asset("page.css")
-	// The intro key is chosen when the page is rendered, so it is listed here.
-	pageCatalog = i18nElement(usedKeys(asset("page.html"), asset("page.js"))...)
+	pageCatalog  = i18nElement(usedKeys(asset("page.html"), asset("page.js"))...)
 )
 
 // cryptoScript is the shared crypto code with the SHA-256 of argon2.wasm filled

@@ -2,8 +2,10 @@ package envelope
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -33,7 +35,7 @@ func TestPackHTMLRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(page), string(plaintext)) || containsNonempty(page, password) {
+	if strings.Contains(string(page), string(plaintext)) || bytes.Contains(page, password) {
 		t.Fatal("output contains the plaintext or password")
 	}
 	if strings.Contains(string(page), "quarterly") {
@@ -57,10 +59,6 @@ func TestPackHTMLRoundTrip(t *testing.T) {
 	if err != nil || name != "quarterly notes.txt" || string(got) != string(plaintext) {
 		t.Fatalf("decrypt: %v, %q, %q", err, name, got)
 	}
-}
-
-func containsNonempty(haystack, needle []byte) bool {
-	return len(needle) != 0 && strings.Contains(string(haystack), string(needle))
 }
 
 func TestPackRejectsUnsafeInputs(t *testing.T) {
@@ -102,7 +100,7 @@ func TestPackHTMLAndBlob(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if containsNonempty(content, plaintext) || containsNonempty(content, password) {
+			if bytes.Contains(content, plaintext) || bytes.Contains(content, password) {
 				t.Fatal("output contains plaintext")
 			}
 			if strings.Contains(string(content), "報告書") {
@@ -130,6 +128,13 @@ func TestPackHTMLAndBlob(t *testing.T) {
 }
 
 func TestCodenames(t *testing.T) {
+	// Both ordered lists are part of v1. Ignore JSON whitespace.
+	words := strings.Join(codenameWords.Adjectives, "\n") + "\n" + strings.Join(codenameWords.Nouns, "\n")
+	digest := sha256.Sum256([]byte(words))
+	if hex.EncodeToString(digest[:]) != "84bce211181c0383d7c9d91ab432f46418d46f962fb41b042eb18e8a9a9b87ce" {
+		t.Fatal("v1 codename words or their order changed")
+	}
+
 	for _, list := range [][]string{codenameWords.Adjectives, codenameWords.Nouns} {
 		seen := map[string]bool{}
 		for _, word := range list {
@@ -146,7 +151,7 @@ func TestCodenames(t *testing.T) {
 	if _, err := Codename("!"); err == nil {
 		t.Fatal("invalid envelope ID accepted")
 	}
-	if !strings.Contains(studioPage, `"adjectives": ["`+codenameWords.Adjectives[0]) {
+	if !strings.Contains(studioPage(), `"adjectives": ["`+codenameWords.Adjectives[0]) {
 		t.Fatal("Studio does not embed the codename wordlist")
 	}
 }
@@ -197,7 +202,7 @@ func TestPagesAllowOnlyTheirInlineCode(t *testing.T) {
 	if strings.Contains(string(page), "Tegami") {
 		t.Fatal("delivery page names Tegami")
 	}
-	for name, content := range map[string]string{"studio": studioPage, "delivery": string(page)} {
+	for name, content := range map[string]string{"studio": studioPage(), "delivery": string(page)} {
 		t.Run(name, func(t *testing.T) {
 			if strings.Contains(content, "'nonce-") || strings.Contains(content, "nonce=") {
 				t.Fatal("page uses a CSP nonce")

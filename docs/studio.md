@@ -15,7 +15,9 @@ create it with `tegami studio`.
    start over with **Clear**.
 
    One file is sent as it is. Several files or a folder are sent as one ZIP,
-   named `files.zip` or after the folder.
+   named `files.zip` or after the folder. Each selection is included, even if
+   you add the same file twice. If names collide, the Studio adds a number
+   such as ` (2)` before the extension.
 3. Choose a **Format**:
    - **HTML file** saves `<codename>.html`, which opens in any modern browser.
      Up to 500 MiB.
@@ -24,9 +26,10 @@ create it with `tegami studio`.
 
    The Studio switches to Tegami file when the selection is over 500 MiB.
 4. A strong **Password** is filled in for you. Copy it, select **Generate**
-   for another, or type your own of at least 12 characters. The strength bar
+   for another, or type your own (12 to 4096 UTF-8 bytes). The strength bar
    is only a rough guide, so the generated password is the safe choice.
-5. Select **Encrypt**.
+5. Select **Encrypt**. The files, format and password stay fixed until
+   encryption finishes or you cancel the save.
 6. The result card shows the file to send and its codename, such as
    `quiet-harbor`. Send the file any way you like: email, chat, a file share,
    or a USB stick.
@@ -100,7 +103,8 @@ Both choices are remembered in this browser.
   and `Thumbs.db` are left out.
 - **Filename**: up to 180 bytes, without `/`, `\`, or line breaks. The CLI uses
   the same rule.
-- **Password**: 12 to 4096 bytes, on one line.
+- **Password**: 12 to 4096 UTF-8 bytes, on one line. A character can take more
+  than one byte.
 
 ## Troubleshooting
 

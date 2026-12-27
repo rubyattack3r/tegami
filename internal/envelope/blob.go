@@ -135,7 +135,8 @@ func (c *chunkedInput) encrypt(emit func(index uint64, nonce, ciphertext []byte)
 	return nil
 }
 
-func packStreamingBlob(inputPath, outputPath string, password []byte) (string, error) {
+// PackBlob writes a streaming .tegami delivery and returns its codename.
+func PackBlob(inputPath, outputPath string, password []byte) (string, error) {
 	input, err := openChunkedInput(inputPath, password, MaximumBlobInputBytes, fmt.Sprintf("input is larger than %d GiB, the limit for deliveries; split it first", MaximumBlobInputBytes>>30))
 	if err != nil {
 		return "", err

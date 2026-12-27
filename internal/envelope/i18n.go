@@ -3,10 +3,9 @@ package envelope
 import (
 	"encoding/json"
 	"regexp"
-	"strings"
 )
 
-// The browser pages and the ZIP README are translated from the catalogs in
+// The browser pages are translated from the catalogs in
 // assets/i18n. English is the source and the fallback; every catalog must
 // have the same keys and placeholders.
 var languages = []string{"en", "ja"}
@@ -64,18 +63,4 @@ func usedKeys(sources ...string) []string {
 		}
 	}
 	return keys
-}
-
-// text returns the translation of key with {name} placeholders replaced by
-// the given name and value pairs.
-func text(language, key string, pairs ...string) string {
-	template, ok := catalogs[language][key]
-	if !ok {
-		template = catalogs["en"][key]
-	}
-	replacements := make([]string, 0, len(pairs))
-	for index := 0; index+1 < len(pairs); index += 2 {
-		replacements = append(replacements, "{"+pairs[index]+"}", pairs[index+1])
-	}
-	return strings.NewReplacer(replacements...).Replace(template)
 }

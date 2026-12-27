@@ -64,7 +64,14 @@ func TestDeliveryPageCarriesItsText(t *testing.T) {
 // TestAssetsAreNotDoubleEncoded catches UTF-8 text that was encoded twice,
 // which turns 手 into "æ‰‹".
 func TestAssetsAreNotDoubleEncoded(t *testing.T) {
-	doubleEncoded := regexp.MustCompile(`[\x{00C2}\x{00C3}][\x{0080}-\x{00BF}]`)
+	// Continuation bytes can appear as Latin-1 or Windows-1252 characters.
+	const continuation = `[\x{0080}-\x{00BF}€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]`
+	doubleEncoded := regexp.MustCompile(`[ÂÃ]` + continuation + `|[\x{00E0}-\x{00EF}]` + continuation + `{2}`)
+	for _, broken := range []string{"Ã©", "æ‰‹", "ã\u0081‚"} {
+		if !doubleEncoded.MatchString(broken) {
+			t.Fatalf("missed double-encoded text %q", broken)
+		}
+	}
 	entries, err := assets.ReadDir("assets")
 	if err != nil {
 		t.Fatal(err)

@@ -275,9 +275,9 @@
     if (value === undefined) bar.removeAttribute("value");
     else if (value !== null) bar.value = value;
   };
-  let busy = false;
+  let activeJobs = 0;
   window.addEventListener("beforeunload", (event) => {
-    if (busy) event.preventDefault();
+    if (activeJobs) event.preventDefault();
   });
   const explain = (error, fallback) => {
     if (error && error.friendly) return [error.key, "error", error.values];
@@ -495,6 +495,7 @@
       row.querySelector(".file-row-name").title = name;
       row.querySelector(".file-row-size").textContent = formatSize(itemSize(item));
       const remove = row.querySelector("button");
+      remove.disabled = sealButton.disabled;
       remove.setAttribute("aria-label", t("files.remove", {name}));
       remove.addEventListener("click", () => {
         sealItems.splice(index, 1);
@@ -546,12 +547,8 @@
     renderSummary();
     renderSeal();
   };
-  const sameFile = (left, right) => left.name === right.name && left.size === right.size && left.lastModified === right.lastModified;
   const addItems = (items) => {
-    for (const item of items) {
-      if (item.kind === "file" && sealItems.some((existing) => existing.kind === "file" && sameFile(existing.file, item.file))) continue;
-      sealItems.push(item);
-    }
+    sealItems = sealItems.concat(items);
     // Start with a strong password; the sender can still type their own.
     if (sealItems.length > 0 && !sealPassword.value) generatePassword();
     updateSeal();
@@ -571,9 +568,18 @@
     sealItems = [];
     updateSeal();
   });
-  $("seal-drop").addEventListener("drop", (event) => {
+  let pendingDrops = 0;
+  $("seal-drop").addEventListener("drop", async (event) => {
     event.preventDefault();
-    droppedItems(event.dataTransfer).then(addItems, () => show(sealStatus, "error.unreadable", "error"));
+    if (sealButton.disabled) return;
+    pendingDrops++;
+    try {
+      addItems(await droppedItems(event.dataTransfer));
+    } catch (_) {
+      show(sealStatus, "error.unreadable", "error");
+    } finally {
+      pendingDrops--;
+    }
   });
   sealForm.addEventListener("change", (event) => {
     if (event.target.name === "format" && sealSource) {
@@ -626,8 +632,9 @@
   $("seal-copy").addEventListener("click", (event) => {
     if (sealPassword.value) copyText(sealPassword.value, event.currentTarget);
   });
-  $("seal-result-copy").addEventListener("click", (event) => copyText(sealPassword.value, event.currentTarget));
+  $("seal-result-copy").addEventListener("click", (event) => copyText(lastResult.password, event.currentTarget));
   $("seal-again").addEventListener("click", () => {
+    lastResult = null;
     sealItems = [];
     sealPassword.value = "";
     generatedPassword = "";
@@ -734,6 +741,11 @@
     }
   };
 
+  const setSealing = (sealing) => {
+    for (const control of sealForm.querySelectorAll("input, button")) {
+      control.disabled = sealing || (control === blobChoice && !canStream);
+    }
+  };
   let lastResult = null;
   const renderResult = () => {
     if (!lastResult) return;
@@ -745,34 +757,43 @@
 
   sealForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (sealButton.disabled) return;
+    if (pendingDrops) {
+      show(sealStatus, "files.reading", "");
+      return;
+    }
     show(sealStatus, "");
+    const source = sealSource;
     const format = sealForm.elements.format.value;
-    const problem = sourceProblem(sealSource, format);
+    const problem = sourceProblem(source, format);
     if (problem) {
       show(sealStatus, problem, "error");
       return;
     }
+    const submittedPassword = sealPassword.value;
     let material;
     try {
-      material = password(sealPassword.value);
+      material = password(submittedPassword);
     } catch (error) {
       show(sealStatus, error.key, "error");
       sealPassword.focus();
       return;
     }
-    busy = true;
-    sealButton.disabled = true;
+    activeJobs++;
+    setSealing(true);
     try {
       let saved;
       if (format === "html") {
         show(sealStatus, "encrypting");
         meter(sealProgress);
-        saved = await createStandalone(sealSource, material);
+        saved = await createStandalone(source, material);
       } else {
-        saved = await createBlob(sealSource, material);
+        saved = await createBlob(source, material);
       }
       show(sealStatus, "");
-      lastResult = {file: saved.file, codename: saved.codename, size: sealSource.size};
+      lastResult = {...saved, size: source.size, password: submittedPassword};
+      sealPassword.value = "";
+      generatedPassword = "";
       renderResult();
       $("seal-result-blob").hidden = format !== "blob";
       sealForm.hidden = true;
@@ -782,8 +803,8 @@
       show(sealStatus, ...explain(error, "error.encryptFailed"));
     } finally {
       material.fill(0);
-      busy = false;
-      sealButton.disabled = false;
+      activeJobs--;
+      setSealing(false);
       meter(sealProgress, null);
     }
   });
@@ -865,7 +886,6 @@
     const file = openFile.files[0];
     const zone = $("open-drop");
     show(openStatus, "");
-    plain($("open-summary"), "");
     if (!file) {
       delete zone.dataset.compact;
       label($("open-file-name"), "open.drop");
@@ -966,7 +986,6 @@
     $("open-panel").removeAttribute("role");
     $("open-panel").removeAttribute("aria-labelledby");
     openFile.disabled = true;
-    openButton.disabled = false;
     label($("open-label"), "open.buttonDownload");
     try {
       embeddedPayload = JSON.parse(packageText);
@@ -1000,7 +1019,7 @@
       openPassword.focus();
       return;
     }
-    busy = true;
+    activeJobs++;
     openButton.disabled = true;
     try {
       const delivery = embeddedPayload ? {blob: false, payload: embeddedPayload, records: envelopeCrypto.pageRecords()} : await readDelivery(file);
@@ -1012,7 +1031,7 @@
       if (error && error.friendly && /password/.test(error.message)) openPassword.select();
     } finally {
       material.fill(0);
-      busy = false;
+      activeJobs--;
       openButton.disabled = false;
       meter(openProgress, null);
     }

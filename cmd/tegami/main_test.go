@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,9 +51,13 @@ func TestPackAndOpenFilesWithJSON(t *testing.T) {
 	if err := run([]string{"pack", "--input", inputPath, "--output", deliveryPath, "--format", "html", "--json"}, strings.NewReader(testPassword), &packed, nil); err != nil {
 		t.Fatal(err)
 	}
-	var packResult packResult
-	if err := json.Unmarshal(packed.Bytes(), &packResult); err != nil || packResult.Codename == "" || packResult.Format != "html" || packResult.Size != 8 || packResult.Output != deliveryPath {
-		t.Fatalf("pack JSON = %s, %v", packed.Bytes(), err)
+	var packResult map[string]any
+	if err := json.Unmarshal(packed.Bytes(), &packResult); err != nil {
+		t.Fatal(err)
+	}
+	codename, _ := packResult["codename"].(string)
+	if codename == "" || !maps.Equal(packResult, map[string]any{"codename": codename, "format": "html", "size": 8.0, "output": deliveryPath}) {
+		t.Fatalf("pack JSON = %s", packed.Bytes())
 	}
 	outputDirectory := filepath.Join(directory, "out")
 	if err := os.Mkdir(outputDirectory, 0o700); err != nil {
@@ -61,20 +67,30 @@ func TestPackAndOpenFilesWithJSON(t *testing.T) {
 	if err := run([]string{"open", "--input", deliveryPath, "--output", outputDirectory, "--json"}, strings.NewReader(testPassword), &opened, nil); err != nil {
 		t.Fatal(err)
 	}
-	var openResult openResult
+	var openResult map[string]any
 	want := filepath.Join(outputDirectory, "board minutes.txt")
-	if err := json.Unmarshal(opened.Bytes(), &openResult); err != nil || openResult.Name != "board minutes.txt" || openResult.Codename != packResult.Codename || openResult.Output != want {
+	wantJSON := map[string]any{"name": "board minutes.txt", "codename": codename, "format": "html", "size": 8.0, "output": want}
+	if err := json.Unmarshal(opened.Bytes(), &openResult); err != nil || !maps.Equal(openResult, wantJSON) {
 		t.Fatalf("open JSON = %s, %v", opened.Bytes(), err)
 	}
 	if content, err := os.ReadFile(want); err != nil || string(content) != "minutes\n" {
 		t.Fatalf("opened file = %q, %v", content, err)
 	}
+	if err := os.WriteFile(want, []byte("old contents"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	err := run([]string{"open", "--input", deliveryPath, "--output", outputDirectory}, strings.NewReader(testPassword), &bytes.Buffer{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "already exists") || exitCode(err) != exitFailure {
 		t.Fatalf("overwrite without --force: %v", err)
 	}
+	if content, err := os.ReadFile(want); err != nil || string(content) != "old contents" {
+		t.Fatalf("existing file changed without --force: %q, %v", content, err)
+	}
 	if err := run([]string{"open", "--input", deliveryPath, "--output", outputDirectory, "--force"}, strings.NewReader(testPassword), &bytes.Buffer{}, nil); err != nil {
 		t.Fatalf("overwrite with --force: %v", err)
+	}
+	if content, err := os.ReadFile(want); err != nil || string(content) != "minutes\n" {
+		t.Fatalf("--force left %q, %v", content, err)
 	}
 }
 
@@ -138,12 +154,15 @@ func TestInspectAndPassword(t *testing.T) {
 	if err := run([]string{"inspect", "--input", deliveryPath, "--json"}, nil, &inspected, nil); err != nil {
 		t.Fatal(err)
 	}
-	var result inspectResult
-	if err := json.Unmarshal(inspected.Bytes(), &result); err != nil || result.Codename != strings.TrimSpace(codename.String()) || result.Format != "blob" || result.Size != 12 {
+	var result map[string]any
+	name := strings.TrimSpace(codename.String())
+	wantJSON := map[string]any{"codename": name, "format": "blob", "size": 12.0}
+	if err := json.Unmarshal(inspected.Bytes(), &result); err != nil || !maps.Equal(result, wantJSON) {
 		t.Fatalf("inspect JSON = %s, %v", inspected.Bytes(), err)
 	}
 	inspected.Reset()
-	if err := run([]string{"inspect", "--input", deliveryPath}, nil, &inspected, nil); err != nil || strings.Contains(inspected.String(), "salaries") {
+	want := fmt.Sprintf("codename  %s\nformat    blob\nsize      12 bytes\n", name)
+	if err := run([]string{"inspect", "--input", deliveryPath}, nil, &inspected, nil); err != nil || inspected.String() != want {
 		t.Fatalf("inspect = %q, %v", inspected.String(), err)
 	}
 	var opened bytes.Buffer
@@ -180,8 +199,8 @@ func TestDamagedLastChunkLeavesNoOutput(t *testing.T) {
 	if exitCode(err) != exitUnlock {
 		t.Fatalf("open damaged delivery: %v", err)
 	}
-	if entries, _ := os.ReadDir(outputDirectory); len(entries) != 0 {
-		t.Fatalf("damaged delivery left %d files behind", len(entries))
+	if entries, err := os.ReadDir(outputDirectory); err != nil || len(entries) != 0 {
+		t.Fatalf("damaged delivery left %d files behind, %v", len(entries), err)
 	}
 	var stdout bytes.Buffer
 	if err := run([]string{"open", "--input", deliveryPath, "--output", "-"}, strings.NewReader(testPassword), &stdout, nil); exitCode(err) != exitUnlock || stdout.Len() != 0 {

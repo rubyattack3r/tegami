@@ -127,11 +127,6 @@ func recordStart(index uint64) string {
 
 const recordEnd = "</script>"
 
-// PackBlob writes a streaming .tegami delivery and returns its codename.
-func PackBlob(inputPath, outputPath string, password []byte) (string, error) {
-	return packStreamingBlob(inputPath, outputPath, password)
-}
-
 func wrapContentKey(envelopeID string, contentKey []byte, password []byte) (unlockSlot, error) {
 	salt := make([]byte, saltBytes)
 	nonce := make([]byte, nonceBytes)
@@ -168,8 +163,8 @@ func renderPage(codename string, size int64, packageJSON []byte) ([]byte, error)
 	}
 	// The page is rendered in English; its script switches to the reader's
 	// language from the embedded catalogs.
-	view.Action = text("en", "open.buttonDownload")
-	view.Introduction = text("en", "envelope.intro")
+	view.Action = catalogs["en"]["open.buttonDownload"]
+	view.Introduction = catalogs["en"]["envelope.intro"]
 	var page bytes.Buffer
 	if err := pageTemplate.Execute(&page, view); err != nil {
 		return nil, fmt.Errorf("render output: %w", err)

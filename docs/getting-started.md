@@ -75,7 +75,7 @@ To build from a checkout, see the [development setup](development/setup.md).
 ### In the browser
 
 1. Open `tegami.html` and drop a file onto **Send**.
-2. Keep the generated password, or type your own of at least 12 characters.
+2. Keep the generated password, or type your own (12 to 4096 UTF-8 bytes).
 3. Select **Encrypt**. Send the saved `<codename>.html` to the recipient, and
    give them the password another way, mentioning the codename.
 
@@ -84,7 +84,7 @@ The [Studio guide](studio.md) covers formats, folders, and opening files.
 ### From the command line
 
 ```sh
-# Generate a password, or write your own of at least 12 characters.
+# Generate a password, or write your own (12 to 4096 UTF-8 bytes).
 tegami password > password.txt
 
 # Encrypt. tegami prints the codename, the delivery's only visible name.

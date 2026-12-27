@@ -56,7 +56,6 @@
     document.documentElement.lang = choice;
     for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
     for (const element of document.querySelectorAll("[data-i18n-aria]")) element.setAttribute("aria-label", t(element.dataset.i18nAria));
-    for (const element of document.querySelectorAll("[data-i18n-placeholder]")) element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     for (const choiceButton of document.querySelectorAll("[data-language-choice]")) choiceButton.setAttribute("aria-checked", String(choiceButton.dataset.languageChoice === choice));
     languageMenus.label();
     fill($("file-size"), "envelope.size", {size: formatSize(packageData.size)}, "mono");

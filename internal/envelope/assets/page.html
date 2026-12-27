@@ -18,7 +18,7 @@
 </div>
 <form id="open-form">
 <p class="muted" data-i18n="envelope.intro">{{.Introduction}}</p>
-<div class="field"><label class="label" for="password" data-i18n="password.label">Password</label><span class="input"><input id="password" type="password" autocomplete="off" required minlength="12" maxlength="4096" autofocus><button id="reveal" class="icon-button" type="button" aria-pressed="false" aria-label="Show password"><svg class="icon-sm"><use href="#i-view"/></svg></button></span></div>
+<div class="field"><label class="label" for="password" data-i18n="password.label">Password</label><span class="input"><input id="password" type="password" autocomplete="off" required maxlength="4096" autofocus><button id="reveal" class="icon-button" type="button" aria-pressed="false" aria-label="Show password"><svg class="icon-sm"><use href="#i-view"/></svg></button></span></div>
 <button id="open-button" class="button primary" type="submit"><svg class="icon-sm"><use href="#i-download"/></svg><span id="open-label" data-i18n="open.buttonDownload">{{.Action}}</span></button>
 <output id="status" class="status" role="status" aria-live="polite"></output>
 </form>

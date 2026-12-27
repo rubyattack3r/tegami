@@ -5,6 +5,16 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Studio keeps files with matching names, sizes and modification times
+  and numbers duplicate names in the ZIP.
+- The Studio locks the file selection and password during encryption. The
+  result card uses the size and password from that delivery.
+- Newly created CLI HTML pages accept passwords with fewer than 12 characters
+  when they meet the 12-byte minimum. The Studio and CLI still accept the
+  same 12 to 4096 UTF-8 bytes.
+
 ## [0.2.0] - 2026-11-02
 
 ### Added

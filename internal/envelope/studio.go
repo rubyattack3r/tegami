@@ -5,5 +5,5 @@ package envelope
 // embedded and body[data-mode=envelope] set, which shows only the unbranded
 // unlock view.
 func WriteStudio(outputPath string) error {
-	return writeOutput(outputPath, []byte(studioPage))
+	return writeOutput(outputPath, []byte(studioPage()))
 }
